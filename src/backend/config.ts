@@ -28,6 +28,7 @@ export type BackendOptions = {
   projectId: string;
   environment: Environment;
   clientVersion: string;
+  projectSignatureKey?: string;
   timeoutMs?: number;
   /** 남은 만료 시간이 이 초 수 이하면 요청을 보낼 때 갱신한다. */
   refreshBeforeSeconds?: number;
@@ -47,6 +48,10 @@ export function resolveBackendConfig(options: BackendOptions) {
   ) {
     throw new Error("environment must be development or production");
   }
+  const { projectSignatureKey } = options;
+  if (projectSignatureKey !== undefined && !/^[0-9a-f]{64}$/.test(projectSignatureKey)) {
+    throw new Error("projectSignatureKey must be a 64-character lowercase hexadecimal key");
+  }
   const timeoutMs = options.timeoutMs ?? 10_000;
   if (!Number.isFinite(timeoutMs) || timeoutMs <= 0 || timeoutMs > 120_000) {
     throw new Error("timeoutMs must be within (0, 120000]");
@@ -59,6 +64,7 @@ export function resolveBackendConfig(options: BackendOptions) {
     baseUrl: resolveApiBaseUrl(options.baseUrl),
     scope: gameScope(options.projectId, options.environment),
     clientVersion: options.clientVersion,
+    projectSignatureKey,
     timeoutMs,
     refreshBeforeSeconds,
   };

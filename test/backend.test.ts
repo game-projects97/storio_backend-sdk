@@ -699,3 +699,26 @@ test("account switch still cancels requests joining rotation after old expiry", 
   ]);
   await backend.readProgress();
 });
+
+test("project signature is sent on credential issuance and refresh only", async (t) => {
+  const key = "a".repeat(64);
+  const observed: (string | null)[] = [];
+  const session = { token: "test-session", expires_at: Math.floor(Date.now() / 1000) + 3600 };
+  t.mock.method(globalThis, "fetch", async (url: string, init: RequestInit) => {
+    observed.push(new Headers(init.headers).get("X-Project-Signature-Key"));
+    if (url.endsWith("/guests")) return Response.json({ player_id: "player-one", credential: "guest-test-credential" });
+    if (url.endsWith("/custom")) return Response.json({ player_id: "player-one", kind: "custom", token_type: "Bearer", ...session });
+    if (init.method === "DELETE") return new Response(null, { status: 204 });
+    return Response.json(session);
+  });
+  const configured = { ...options, projectSignatureKey: key };
+  const backend = new Backend(configured);
+  t.after(() => backend.close());
+  await backend.login(await backend.createGuest());
+  await backend.signupCustom({ custom_id: "example", password: "example-password" });
+  await backend.loginCustom({ custom_id: "example", password: "example-password" });
+  await backend.refreshSession();
+  await backend.logout();
+  assert.ok(observed.slice(0, 5).every((value) => value === key));
+  assert.equal(observed[5], null);
+});

@@ -7,6 +7,7 @@ export type HttpRequest = {
   generation: AbortSignal;
   caller?: AbortSignal;
   token?: string;
+  sendProjectSignature?: boolean;
   onUnauthorized?: () => void;
 };
 
@@ -19,9 +20,10 @@ export function isNetworkFailure(error: unknown): boolean {
 export function createRequest(config: {
   baseUrl: string;
   clientVersion: string;
+  projectSignatureKey?: string;
   timeoutMs: number;
 }) {
-  const { baseUrl, clientVersion, timeoutMs } = config;
+  const { baseUrl, clientVersion, projectSignatureKey, timeoutMs } = config;
 
   return async function request<T>({
     method,
@@ -30,6 +32,7 @@ export function createRequest(config: {
     generation,
     caller,
     token,
+    sendProjectSignature,
     onUnauthorized,
   }: HttpRequest): Promise<T> {
     const controller = new AbortController();
@@ -58,6 +61,9 @@ export function createRequest(config: {
         headers: {
           "Content-Type": "application/json",
           "X-Client-Version": clientVersion,
+          ...(sendProjectSignature && projectSignatureKey !== undefined
+            ? { "X-Project-Signature-Key": projectSignatureKey }
+            : {}),
           ...(token === undefined ? {} : { Authorization: `Bearer ${token}` }),
         },
         body,
