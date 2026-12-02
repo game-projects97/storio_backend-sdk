@@ -4,10 +4,14 @@ Backend SDK는 JavaScript·TypeScript 게임에서 백엔드 API를 호출하는
 
 ## 설치
 
-게임의 `package.json`이 있는 폴더에서 실행한다. [GitHub Release v0.3.0](https://github.com/game-projects97/storio_backend-sdk/releases/tag/v0.3.0)
+SDK 저장소 루트에서 현재 소스를 패키지로 빌드해 게임에 설치한다. `game_root`를 게임의 `package.json`이 있는 폴더로 바꾼다.
 
 ```sh
-npm install --save-exact https://github.com/game-projects97/storio_backend-sdk/releases/download/v0.3.0/backend-sdk-0.3.0.tgz
+game_root=/path/to/game
+mkdir -p "$game_root/vendor"
+npm ci
+npm run pack:artifact -- "$game_root/vendor"
+(cd "$game_root" && npm install --save-exact ./vendor/backend-sdk-0.3.0.tgz)
 ```
 
 ```ts
