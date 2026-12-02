@@ -13,8 +13,16 @@ import type {
   PublishedContentOptions,
   PublishedNoticesPage,
 } from "./internal/content/types.ts";
+import type {
+  CreateDataRow,
+  DataCollection,
+  DataRow,
+  DeleteDataRow,
+  ReplaceDataRow,
+} from "./internal/data/types.ts";
 import type { SavedProgress, SaveProgress } from "./internal/progress/types.ts";
 import { resolveBackendConfig, type BackendOptions } from "./config.ts";
+import { gameDataCollectionPath, gameDataRowPath } from "./http/paths.ts";
 import { createRequest } from "./http/request.ts";
 import { Auth, type GetGuestCredentials } from "./internal/auth/index.ts";
 import { Content } from "./internal/content/index.ts";
@@ -102,6 +110,72 @@ export class Backend {
     signal?: AbortSignal,
   ): Promise<SavedProgress> {
     return this.progress.saveProgress(input, signal);
+  }
+
+  async readDataCollection(
+    collection: string,
+    signal?: AbortSignal,
+  ): Promise<DataCollection> {
+    return this.auth.requestAuthenticated(
+      "GET",
+      gameDataCollectionPath(collection),
+      undefined,
+      signal,
+    );
+  }
+
+  async createDataRow(
+    collection: string,
+    input: CreateDataRow,
+    signal?: AbortSignal,
+  ): Promise<DataRow> {
+    return this.auth.requestAuthenticated(
+      "POST",
+      `${gameDataCollectionPath(collection)}/rows`,
+      JSON.stringify(input),
+      signal,
+    );
+  }
+
+  async readDataRow(
+    collection: string,
+    row: string,
+    signal?: AbortSignal,
+  ): Promise<DataRow> {
+    return this.auth.requestAuthenticated(
+      "GET",
+      gameDataRowPath(collection, row),
+      undefined,
+      signal,
+    );
+  }
+
+  async replaceDataRow(
+    collection: string,
+    row: string,
+    input: ReplaceDataRow,
+    signal?: AbortSignal,
+  ): Promise<DataRow> {
+    return this.auth.requestAuthenticated(
+      "PUT",
+      gameDataRowPath(collection, row),
+      JSON.stringify(input),
+      signal,
+    );
+  }
+
+  async deleteDataRow(
+    collection: string,
+    row: string,
+    input: DeleteDataRow,
+    signal?: AbortSignal,
+  ): Promise<DataRow> {
+    return this.auth.requestAuthenticated(
+      "DELETE",
+      gameDataRowPath(collection, row),
+      JSON.stringify(input),
+      signal,
+    );
   }
 
   /** 현재 게임 세션에 게시된 차트를 한 페이지씩 읽는다. */

@@ -192,7 +192,7 @@ test("configuration rejects invalid timeouts and credential-bearing URLs", () =>
   );
 });
 
-test("bootstrap uses a same-origin browser path and sends no session", async (t) => {
+test("bootstrap allows a same-origin proxy to add the project signature", async (t) => {
   t.mock.method(globalThis, "fetch", async (url: string, init: RequestInit) => {
     assert.equal(
       url,
@@ -201,7 +201,9 @@ test("bootstrap uses a same-origin browser path and sends no session", async (t)
     assert.equal(init.mode, "same-origin");
     assert.equal(init.credentials, "omit");
     assert.equal(init.redirect, "error");
-    assert.equal(new Headers(init.headers).has("Authorization"), false);
+    const headers = new Headers(init.headers);
+    assert.equal(headers.has("Authorization"), false);
+    assert.equal(headers.has("X-Project-Signature-Key"), false);
     return Response.json({
       project_id: "project-one",
       environment: "development",
@@ -700,25 +702,145 @@ test("account switch still cancels requests joining rotation after old expiry", 
   await backend.readProgress();
 });
 
-test("project signature is sent on credential issuance and refresh only", async (t) => {
+const hyphenatedProjectSignature = "a1b2c3d4-e5f6-7890-abcd-1234567890abcdef0";
+
+test("a hyphenated project signature is sent unchanged", async (t) => {
+  t.mock.method(globalThis, "fetch", async (_url: string, init: RequestInit) => {
+    assert.ok(
+      new Headers(init.headers).get("X-Project-Signature-Key") ===
+        hyphenatedProjectSignature,
+      "must send the exact configured signature",
+    );
+    return Response.json({ version: 1, progress });
+  });
+  const backend = new Backend({
+    ...options,
+    projectSignatureKey: hyphenatedProjectSignature,
+  });
+  t.after(() => backend.close());
+  backend.setSession("test-session");
+  assert.equal((await backend.readProgress()).version, 1);
+});
+
+test("project signature configuration rejects invalid forms", () => {
+  for (const projectSignatureKey of [
+    "",
+    "a".repeat(63),
+    "a".repeat(65),
+    "a".repeat(64) + "\n",
+    hyphenatedProjectSignature.slice(0, -5),
+    hyphenatedProjectSignature + "a",
+    hyphenatedProjectSignature.replace("-", "_"),
+    hyphenatedProjectSignature.replace("a", "g"),
+    hyphenatedProjectSignature.toUpperCase(),
+    hyphenatedProjectSignature + "\n",
+  ]) {
+    assert.throws(
+      () => new Backend({ ...options, projectSignatureKey }),
+      /projectSignatureKey/,
+    );
+  }
+});
+
+test("project signature is sent on every configured game request", async (t) => {
   const key = "a".repeat(64);
-  const observed: (string | null)[] = [];
-  const session = { token: "test-session", expires_at: Math.floor(Date.now() / 1000) + 3600 };
+  const session = {
+    token: "test-session",
+    expires_at: Math.floor(Date.now() / 1000) + 3600,
+  };
+  const customCredentials = {
+    custom_id: "example",
+    password: "example-password",
+  };
   t.mock.method(globalThis, "fetch", async (url: string, init: RequestInit) => {
-    observed.push(new Headers(init.headers).get("X-Project-Signature-Key"));
-    if (url.endsWith("/guests")) return Response.json({ player_id: "player-one", credential: "guest-test-credential" });
-    if (url.endsWith("/custom")) return Response.json({ player_id: "player-one", kind: "custom", token_type: "Bearer", ...session });
+    const { pathname } = new URL(url);
+    assert.ok(
+      new Headers(init.headers).get("X-Project-Signature-Key") === key,
+      `${init.method} ${pathname} must send the configured signature`,
+    );
+    if (pathname.endsWith("/bootstrap")) {
+      return Response.json({
+        project_id: "project-one",
+        environment: "development",
+        policy_revision: 2,
+        maintenance_active: false,
+        maintenance_message: "",
+        version_status: "supported",
+        minimum_version: "0.1.0",
+        recommended_version: "1.0.0",
+        update_url: "",
+      });
+    }
+    if (pathname.endsWith("/guests")) {
+      return Response.json({
+        player_id: "player-one",
+        credential: "guest-test-credential",
+      });
+    }
+    if (pathname.endsWith("/game/account/custom")) {
+      return Response.json({
+        player_id: "player-one",
+        kind: "custom",
+        custom_id: "example",
+      });
+    }
+    if (pathname.endsWith("/custom")) {
+      return Response.json({
+        player_id: "player-one",
+        kind: "custom",
+        token_type: "Bearer",
+        ...session,
+      });
+    }
+    if (pathname.endsWith("/progress")) {
+      return Response.json({ version: 1, progress });
+    }
+    if (pathname.endsWith("/chart")) {
+      return Response.json({ items: [], next_cursor: null });
+    }
     if (init.method === "DELETE") return new Response(null, { status: 204 });
     return Response.json(session);
   });
-  const configured = { ...options, projectSignatureKey: key };
-  const backend = new Backend(configured);
+  const backend = new Backend({ ...options, projectSignatureKey: key });
   t.after(() => backend.close());
+  await backend.bootstrap();
   await backend.login(await backend.createGuest());
-  await backend.signupCustom({ custom_id: "example", password: "example-password" });
-  await backend.loginCustom({ custom_id: "example", password: "example-password" });
+  await backend.linkGuestToCustom(customCredentials);
+  await backend.signupCustom(customCredentials);
+  await backend.loginCustom(customCredentials);
   await backend.refreshSession();
+  await backend.readProgress();
+  await backend.readPublishedCharts();
   await backend.logout();
-  assert.ok(observed.slice(0, 5).every((value) => value === key));
-  assert.equal(observed[5], null);
 });
+
+for (const method of ["readProgress", "refreshSession"] as const) {
+  test(`a project signature error from ${method} preserves the active session`, async (t) => {
+    let rejected = false;
+    t.mock.method(globalThis, "fetch", async (_url: string, init: RequestInit) => {
+      assert.equal(
+        new Headers(init.headers).get("Authorization"),
+        "Bearer active",
+      );
+      if (!rejected) {
+        rejected = true;
+        return Response.json(
+          { code: "invalid_project_signature_key" },
+          { status: 401 },
+        );
+      }
+      return Response.json({ version: 1, progress });
+    });
+    const backend = new Backend({ ...options, baseUrl: "/api/v1" });
+    t.after(() => backend.close());
+    backend.setSession("active");
+    await assert.rejects(
+      backend[method](),
+      (error: unknown) =>
+        error instanceof BackendError &&
+        error.status === 401 &&
+        error.code === "invalid_project_signature_key",
+    );
+    assert.equal((await backend.readProgress()).version, 1);
+  });
+}

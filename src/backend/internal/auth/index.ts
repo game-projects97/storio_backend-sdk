@@ -171,7 +171,7 @@ export class Auth {
       "POST",
       this.config.scope + "/guests",
       "{}",
-      "credentials",
+      false,
       signal,
     );
     generation.throwIfAborted();
@@ -374,7 +374,7 @@ export class Auth {
       "POST",
       this.config.scope + path,
       JSON.stringify(credentials),
-      "credentials",
+      false,
       signal,
     );
   }
@@ -426,14 +426,13 @@ export class Auth {
     method: string,
     path: string,
     body: string | undefined,
-    authentication: boolean | "credentials",
+    authenticated: boolean,
     caller?: AbortSignal,
     sessionMode: SessionMode = "current",
   ): Promise<T> {
     try {
       if (this.closed) throw new Error("client_closed");
       caller?.throwIfAborted();
-      const authenticated = authentication === true;
       const generation = (
         authenticated ? this.lifecycle : this.unauthenticatedRequests
       ).signal;
@@ -443,7 +442,6 @@ export class Auth {
         body,
         generation,
         caller,
-        sendProjectSignature: authentication === "credentials" || sessionMode === "refresh",
       };
       if (!authenticated) return this.transport<T>(request);
 

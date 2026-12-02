@@ -1,6 +1,9 @@
 import { gameScope } from "./http/paths.ts";
 import type { Environment } from "./internal/auth/types.ts";
 
+const PROJECT_SIGNATURE_KEY_PATTERN =
+  /^(?:[0-9a-f]{64}|[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{17})$/;
+
 function resolveApiBaseUrl(baseUrl: string): string {
   if (baseUrl.startsWith("/")) {
     const origin = "https://storio.invalid";
@@ -49,8 +52,13 @@ export function resolveBackendConfig(options: BackendOptions) {
     throw new Error("environment must be development or production");
   }
   const { projectSignatureKey } = options;
-  if (projectSignatureKey !== undefined && !/^[0-9a-f]{64}$/.test(projectSignatureKey)) {
-    throw new Error("projectSignatureKey must be a 64-character lowercase hexadecimal key");
+  if (
+    projectSignatureKey !== undefined &&
+    !PROJECT_SIGNATURE_KEY_PATTERN.test(projectSignatureKey)
+  ) {
+    throw new Error(
+      "projectSignatureKey must be lowercase hexadecimal in 8-4-4-4-17 or 64-character format",
+    );
   }
   const timeoutMs = options.timeoutMs ?? 10_000;
   if (!Number.isFinite(timeoutMs) || timeoutMs <= 0 || timeoutMs > 120_000) {

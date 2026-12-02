@@ -21,3 +21,11 @@ export type {
   PublishedNoticesPage,
   PublishedContentOptions,
 } from "./backend/internal/content/types.ts";
+export type {
+  CreateDataRow,
+  DataCollection,
+  DataCollectionField,
+  DataRow,
+  DeleteDataRow,
+  ReplaceDataRow,
+} from "./backend/internal/data/types.ts";

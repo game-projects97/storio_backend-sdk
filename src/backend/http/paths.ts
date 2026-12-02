@@ -5,6 +5,21 @@ export function gameScope(projectId: string, environment: Environment): string {
   return `/game/${encodeURIComponent(projectId)}/${environment}`;
 }
 
+function dataPathSegment(value: string): string {
+  if (!value || value === "." || value === "..") {
+    throw new Error("invalid_data_path_segment");
+  }
+  return encodeURIComponent(value);
+}
+
+export function gameDataCollectionPath(collection: string): string {
+  return `/game/data/collections/${dataPathSegment(collection)}`;
+}
+
+export function gameDataRowPath(collection: string, row: string): string {
+  return `${gameDataCollectionPath(collection)}/rows/${dataPathSegment(row)}`;
+}
+
 export function publishedContentPath(
   kind: "chart" | "notice",
   options: PublishedContentOptions,

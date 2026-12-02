@@ -7,7 +7,6 @@ export type HttpRequest = {
   generation: AbortSignal;
   caller?: AbortSignal;
   token?: string;
-  sendProjectSignature?: boolean;
   onUnauthorized?: () => void;
 };
 
@@ -32,7 +31,6 @@ export function createRequest(config: {
     generation,
     caller,
     token,
-    sendProjectSignature,
     onUnauthorized,
   }: HttpRequest): Promise<T> {
     const controller = new AbortController();
@@ -61,9 +59,9 @@ export function createRequest(config: {
         headers: {
           "Content-Type": "application/json",
           "X-Client-Version": clientVersion,
-          ...(sendProjectSignature && projectSignatureKey !== undefined
-            ? { "X-Project-Signature-Key": projectSignatureKey }
-            : {}),
+          ...(projectSignatureKey === undefined
+            ? {}
+            : { "X-Project-Signature-Key": projectSignatureKey }),
           ...(token === undefined ? {} : { Authorization: `Bearer ${token}` }),
         },
         body,
@@ -71,11 +69,10 @@ export function createRequest(config: {
       if (!response.ok) {
         const problem = await response.json().catch(() => ({}));
         controller.signal.throwIfAborted();
-        if (response.status === 401) onUnauthorized?.();
-        throw new BackendError(
-          response.status,
-          problem?.code ?? "request_failed",
-        );
+        const code = problem?.code ?? "request_failed";
+        if (response.status === 401 && code !== "invalid_project_signature_key")
+          onUnauthorized?.();
+        throw new BackendError(response.status, code);
       }
       const data = response.status === 204 ? undefined : await response.json();
       controller.signal.throwIfAborted();
