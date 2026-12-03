@@ -9,12 +9,10 @@ import {
 const options = {
   baseUrl: "/api/v1",
   projectId: "project-one",
-  environment: "development" as const,
   clientVersion: "1.2.3",
 };
 const policy: Bootstrap = {
   project_id: "project-one",
-  environment: "development",
   policy_revision: 1,
   maintenance_active: false,
   maintenance_message: "",
@@ -129,8 +127,8 @@ test("same guest startup shares pending and successful results with independent 
   assert.equal(rotated.status === "ready" && rotated.session.token, "rotated");
   assert.equal(credentialReads, 1);
   assert.deepEqual(urls, [
-    "/api/v1/game/project-one/development/bootstrap?client_version=1.2.3",
-    "/api/v1/game/project-one/development/sessions",
+    "/api/v1/game/project-one/bootstrap?client_version=1.2.3",
+    "/api/v1/game/project-one/sessions",
     "/api/v1/game/progress",
     "/api/v1/game/session/refresh",
   ]);

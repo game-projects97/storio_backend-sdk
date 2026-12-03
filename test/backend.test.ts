@@ -7,7 +7,6 @@ const save = { expected_version: 0, request_id: "test-request", progress };
 const options = {
   baseUrl: "https://backend.example",
   projectId: "project-one",
-  environment: "development" as const,
   clientVersion: "0.9.0",
   timeoutMs: 30,
 };
@@ -50,7 +49,7 @@ test("guest, login, save, read and logout preserve the server contract", async (
   await backend.logout();
   assert.equal(
     calls[0].url,
-    "https://backend.example/api/v1/game/project-one/development/guests",
+    "https://backend.example/api/v1/game/project-one/guests",
   );
   assert.equal(calls[2].bearer, "Bearer token-one");
   assert.equal(JSON.parse(calls[2].body!).request_id, "test-request");
@@ -196,7 +195,7 @@ test("bootstrap allows a same-origin proxy to add the project signature", async 
   t.mock.method(globalThis, "fetch", async (url: string, init: RequestInit) => {
     assert.equal(
       url,
-      "/api/v1/game/project-one/development/bootstrap?client_version=1.0.0",
+      "/api/v1/game/project-one/bootstrap?client_version=1.0.0",
     );
     assert.equal(init.mode, "same-origin");
     assert.equal(init.credentials, "omit");
@@ -206,7 +205,6 @@ test("bootstrap allows a same-origin proxy to add the project signature", async 
     assert.equal(headers.has("X-Project-Signature-Key"), false);
     return Response.json({
       project_id: "project-one",
-      environment: "development",
       policy_revision: 2,
       maintenance_active: false,
       maintenance_message: "",
@@ -224,6 +222,86 @@ test("bootstrap allows a same-origin proxy to add the project signature", async 
   t.after(() => backend.close());
   backend.setSession("existing");
   assert.equal((await backend.bootstrap()).policy_revision, 2);
+});
+
+test("connection check posts with the active session and returns its scope", async (t) => {
+  const projectSignatureKey = "a".repeat(64);
+  let calls = 0;
+  t.mock.method(globalThis, "fetch", async (url: string, init: RequestInit) => {
+    calls += 1;
+    const headers = new Headers(init.headers);
+    assert.equal(
+      url,
+      "https://backend.example/api/v1/game/project-one/sdk/health-check",
+    );
+    assert.equal(init.method, "POST");
+    assert.equal(init.body, undefined);
+    assert.equal(headers.get("Authorization"), "Bearer active");
+    assert.equal(headers.get("X-Project-Signature-Key"), projectSignatureKey);
+    assert.equal(headers.get("X-Client-Version"), "0.9.0");
+    return Response.json({
+      project_id: "project-one",
+      checked_at: 1_800_000_000,
+    });
+  });
+  const backend = new Backend({ ...options, projectSignatureKey });
+  t.after(() => backend.close());
+
+  await assert.rejects(backend.checkConnection(), /session_required/);
+  assert.equal(calls, 0);
+  backend.setSession("active");
+  assert.deepEqual(await backend.checkConnection(), {
+    project_id: "project-one",
+    checked_at: 1_800_000_000,
+  });
+  assert.equal(calls, 1);
+});
+
+test("connection check rejects responses with a different scope or invalid timestamp", async (t) => {
+  const valid = {
+    project_id: "project-one",
+    checked_at: 1_800_000_000,
+  };
+  const backend = new Backend(options);
+  backend.setSession("active");
+  t.after(() => backend.close());
+  for (const invalid of [
+    { ...valid, project_id: "project-two" },
+    { ...valid, project_id: "" },
+    { ...valid, checked_at: "1800000000" },
+  ]) {
+    const fetch = t.mock.method(globalThis, "fetch", async () =>
+      Response.json(invalid),
+    );
+    await assert.rejects(backend.checkConnection(), /invalid_response/);
+    fetch.mock.restore();
+  }
+});
+
+test("connection check preserves signature errors without clearing the live session", async (t) => {
+  let calls = 0;
+  t.mock.method(globalThis, "fetch", async (_url: string, init: RequestInit) => {
+    assert.equal(new Headers(init.headers).get("Authorization"), "Bearer active");
+    calls += 1;
+    return calls === 1
+      ? Response.json({ code: "invalid_project_signature_key" }, { status: 401 })
+      : Response.json({
+          project_id: "project-one",
+          checked_at: 1_800_000_000,
+        });
+  });
+  const backend = new Backend(options);
+  backend.setSession("active");
+  t.after(() => backend.close());
+  await assert.rejects(
+    backend.checkConnection(),
+    (error: unknown) =>
+      error instanceof BackendError &&
+      error.status === 401 &&
+      error.code === "invalid_project_signature_key",
+  );
+  assert.equal((await backend.checkConnection()).checked_at, 1_800_000_000);
+  assert.equal(calls, 2);
 });
 
 test("published charts preserve query parameters and use the active bearer", async (t) => {
@@ -761,7 +839,6 @@ test("project signature is sent on every configured game request", async (t) => 
     if (pathname.endsWith("/bootstrap")) {
       return Response.json({
         project_id: "project-one",
-        environment: "development",
         policy_revision: 2,
         maintenance_active: false,
         maintenance_message: "",

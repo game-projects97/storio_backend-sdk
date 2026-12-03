@@ -2,6 +2,7 @@ import {
   Backend,
   BackendError,
   type Bootstrap,
+  type ConnectionCheck,
   type CustomCredentials,
   type CustomLinkResult,
   type CustomSession,
@@ -25,6 +26,7 @@ export async function checkPublicTypes(backend: Backend): Promise<void> {
     async () => guest,
   );
   const session: Session = await backend.login(guest);
+  const connection: ConnectionCheck = await backend.checkConnection();
   const current: SavedProgress = await backend.readProgress();
   const progress: Progress = current.progress;
   const save: SaveProgress = {
@@ -55,6 +57,7 @@ export async function checkPublicTypes(backend: Backend): Promise<void> {
     bootstrap,
     startup,
     session,
+    connection,
     saved,
     charts,
     chart,

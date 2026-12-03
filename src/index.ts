@@ -2,6 +2,7 @@ export { BackendError } from "./backend/http/error.ts";
 export { Backend } from "./backend/sdk.ts";
 export type {
   Bootstrap,
+  ConnectionCheck,
   GuestCredentials,
   Session,
   CustomCredentials,

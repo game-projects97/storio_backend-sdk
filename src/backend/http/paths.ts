@@ -1,8 +1,7 @@
-import type { Environment } from "../internal/auth/types.ts";
 import type { PublishedContentOptions } from "../internal/content/types.ts";
 
-export function gameScope(projectId: string, environment: Environment): string {
-  return `/game/${encodeURIComponent(projectId)}/${environment}`;
+export function gameScope(projectId: string): string {
+  return `/game/${encodeURIComponent(projectId)}`;
 }
 
 function dataPathSegment(value: string): string {

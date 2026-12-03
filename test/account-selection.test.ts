@@ -5,7 +5,6 @@ import { Backend, BackendError } from "backend-sdk";
 const options = {
   baseUrl: "/api/v1",
   projectId: "project-one",
-  environment: "development" as const,
   clientVersion: "1.2.3",
   timeoutMs: 1000,
 };
@@ -21,7 +20,6 @@ const customSession = {
 };
 const policy = {
   project_id: "project-one",
-  environment: "development",
   policy_revision: 0,
   maintenance_active: false,
   maintenance_message: "",

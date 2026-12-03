@@ -1,5 +1,6 @@
 import type {
   Bootstrap,
+  ConnectionCheck,
   CustomCredentials,
   CustomLinkResult,
   CustomSession,
@@ -56,6 +57,10 @@ export class Backend {
 
   bootstrap(signal?: AbortSignal): Promise<Bootstrap> {
     return this.auth.bootstrap(signal);
+  }
+
+  checkConnection(signal?: AbortSignal): Promise<ConnectionCheck> {
+    return this.auth.checkConnection(signal);
   }
 
   createGuest(signal?: AbortSignal): Promise<GuestCredentials> {

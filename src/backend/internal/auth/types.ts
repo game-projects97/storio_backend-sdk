@@ -1,8 +1,5 @@
-export type Environment = "development" | "production";
-
 export type Bootstrap = {
   project_id: string;
-  environment: Environment;
   policy_revision: number;
   maintenance_active: boolean;
   maintenance_message: string;
@@ -10,6 +7,11 @@ export type Bootstrap = {
   minimum_version: string;
   recommended_version: string;
   update_url: string;
+};
+
+export type ConnectionCheck = {
+  project_id: string;
+  checked_at: number;
 };
 
 export type GuestCredentials = { player_id: string; credential: string };

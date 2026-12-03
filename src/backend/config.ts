@@ -1,5 +1,4 @@
 import { gameScope } from "./http/paths.ts";
-import type { Environment } from "./internal/auth/types.ts";
 
 const PROJECT_SIGNATURE_KEY_PATTERN =
   /^(?:[0-9a-f]{64}|[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{17})$/;
@@ -29,7 +28,6 @@ export type BackendOptions = {
   /** 같은 출처의 API 경로(예: /api/v1) 또는 절대 HTTP 오리진을 지정한다. */
   baseUrl: string;
   projectId: string;
-  environment: Environment;
   clientVersion: string;
   projectSignatureKey?: string;
   timeoutMs?: number;
@@ -44,12 +42,6 @@ export function resolveBackendConfig(options: BackendOptions) {
     options.projectId === ".."
   ) {
     throw new Error("projectId must be a nonempty path segment");
-  }
-  if (
-    options.environment !== "development" &&
-    options.environment !== "production"
-  ) {
-    throw new Error("environment must be development or production");
   }
   const { projectSignatureKey } = options;
   if (
@@ -70,7 +62,7 @@ export function resolveBackendConfig(options: BackendOptions) {
   }
   return {
     baseUrl: resolveApiBaseUrl(options.baseUrl),
-    scope: gameScope(options.projectId, options.environment),
+    scope: gameScope(options.projectId),
     clientVersion: options.clientVersion,
     projectSignatureKey,
     timeoutMs,

@@ -1,5 +1,6 @@
 import type {
   Bootstrap,
+  ConnectionCheck,
   CustomLinkResult,
   CustomSession,
   GuestCredentials,
@@ -37,8 +38,6 @@ export function parseBootstrap(value: unknown): Bootstrap {
   if (
     !isObject(value) ||
     !isNonEmptyString(value.project_id) ||
-    (value.environment !== "development" &&
-      value.environment !== "production") ||
     !isCounter(value.policy_revision) ||
     typeof value.maintenance_active !== "boolean" ||
     typeof value.maintenance_message !== "string" ||
@@ -52,6 +51,17 @@ export function parseBootstrap(value: unknown): Bootstrap {
     throw new Error("invalid_response");
   }
   return value as Bootstrap;
+}
+
+export function parseConnectionCheck(value: unknown): ConnectionCheck {
+  if (
+    !isObject(value) ||
+    !isNonEmptyString(value.project_id) ||
+    !isCounter(value.checked_at)
+  ) {
+    throw new Error("invalid_response");
+  }
+  return value as ConnectionCheck;
 }
 
 export function parseGuest(value: unknown): GuestCredentials {

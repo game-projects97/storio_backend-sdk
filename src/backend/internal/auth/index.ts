@@ -1,5 +1,6 @@
 import type {
   Bootstrap,
+  ConnectionCheck,
   CustomCredentials,
   CustomLinkResult,
   CustomSession,
@@ -17,6 +18,7 @@ import {
 } from "../../http/request.ts";
 import {
   parseBootstrap,
+  parseConnectionCheck,
   parseCustomLink,
   parseCustomSession,
   parseGuest,
@@ -159,10 +161,27 @@ export class Auth {
     generation.throwIfAborted();
     signal?.throwIfAborted();
     const policy = parseBootstrap(response);
-    if (gameScope(policy.project_id, policy.environment) !== this.config.scope) {
+    if (gameScope(policy.project_id) !== this.config.scope) {
       throw new Error("invalid_response");
     }
     return policy;
+  }
+
+  async checkConnection(signal?: AbortSignal): Promise<ConnectionCheck> {
+    const generation = this.lifecycle.signal;
+    const response = await this.requestAuthenticated<unknown>(
+      "POST",
+      this.config.scope + "/sdk/health-check",
+      undefined,
+      signal,
+    );
+    generation.throwIfAborted();
+    signal?.throwIfAborted();
+    const result = parseConnectionCheck(response);
+    if (gameScope(result.project_id) !== this.config.scope) {
+      throw new Error("invalid_response");
+    }
+    return result;
   }
 
   async createGuest(signal?: AbortSignal): Promise<GuestCredentials> {

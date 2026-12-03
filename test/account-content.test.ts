@@ -5,7 +5,6 @@ import { Backend, BackendError } from "backend-sdk";
 const options = {
   baseUrl: "/api/v1",
   projectId: "project-one",
-  environment: "development" as const,
   clientVersion: "1.2.3",
 };
 const credentials = { custom_id: "player_one", password: "test-password" };
@@ -27,7 +26,6 @@ const saved = {
 };
 const policy = {
   project_id: "project-one",
-  environment: "development",
   policy_revision: 1,
   maintenance_active: false,
   maintenance_message: "",
@@ -70,14 +68,14 @@ test("custom signup and login apply the new session only after a valid response"
     assert.equal(init.credentials, "omit");
     assert.equal(init.redirect, "error");
     const bearer = new Headers(init.headers).get("Authorization");
-    if (url === "/api/v1/game/project-one/development/accounts/custom") {
+    if (url === "/api/v1/game/project-one/accounts/custom") {
       assert.equal(init.method, "POST");
       assert.equal(bearer, null);
       assert.deepEqual(JSON.parse(String(init.body)), credentials);
       signupRequested.resolve();
       return signup.promise;
     }
-    if (url === "/api/v1/game/project-one/development/sessions/custom") {
+    if (url === "/api/v1/game/project-one/sessions/custom") {
       assert.equal(init.method, "POST");
       assert.equal(bearer, null);
       assert.deepEqual(JSON.parse(String(init.body)), credentials);
